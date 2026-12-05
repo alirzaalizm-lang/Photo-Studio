@@ -55,6 +55,7 @@ fun CanvasArea(vm: EditorViewModel, onTextRequest: (Float, Float) -> Unit, modif
     val points = remember { mutableStateListOf<FloatArray>() }
     var dragStart by remember { mutableStateOf<Offset?>(null) }
     var dragEnd by remember { mutableStateOf<Offset?>(null) }
+    var live by remember { mutableStateOf<LiveTransform?>(null) }
 
     fun fit() {
         if (doc.width <= 0 || viewSize.width <= 0) return
@@ -109,11 +110,35 @@ fun CanvasArea(vm: EditorViewModel, onTextRequest: (Float, Float) -> Unit, modif
                     if (!pan) points.add(floatArrayOf(start.x, start.y, pressureOf(down)))
                     var lastCentroid = down.position
                     var lastSpan = 0f
+                    val layerTransform = tool == Tool.MOVE && vm.twoFingerTransform && vm.doc.activeLayer != null
+                    var tStartCentroid = down.position
+                    var tStartSpan = 0f
+                    var tStartAngle = 0f
                     while (true) {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.filter { it.pressed }
                         if (pressed.isEmpty()) break
-                        if (pressed.size >= 2) {
+                        if (pressed.size >= 2 && layerTransform) {
+                            // Move tool: the fingers transform the active layer (pinch = scale,
+                            // twist = rotate, drag = move) about where they first touched.
+                            val c = centroid(pressed)
+                            val ang = angleOf(pressed)
+                            if (!multi) {
+                                multi = true
+                                points.clear()
+                                dragStart = null
+                                dragEnd = null
+                                tStartCentroid = c
+                                tStartSpan = span(pressed, c)
+                                tStartAngle = ang
+                            }
+                            val sc = if (tStartSpan > 0f) (span(pressed, c) / tStartSpan).coerceIn(0.02f, 50f) else 1f
+                            var rot = Math.toDegrees((ang - tStartAngle).toDouble()).toFloat()
+                            while (rot > 180f) rot -= 360f
+                            while (rot < -180f) rot += 360f
+                            live = LiveTransform(toDoc(tStartCentroid), sc, rot, (c.x - tStartCentroid.x) / scale, (c.y - tStartCentroid.y) / scale)
+                            event.changes.forEach { it.consume() }
+                        } else if (pressed.size >= 2) {
                             if (!multi) {
                                 multi = true
                                 points.clear()
@@ -153,6 +178,8 @@ fun CanvasArea(vm: EditorViewModel, onTextRequest: (Float, Float) -> Unit, modif
                         val e = dragEnd
                         if (s != null && e != null) commitGesture(vm, tool, s, e, points.toList(), onTextRequest, context)
                     }
+                    live?.let { vm.commitLiveTransform(it) }
+                    live = null
                     points.clear()
                     dragStart = null
                     dragEnd = null
@@ -178,6 +205,16 @@ fun CanvasArea(vm: EditorViewModel, onTextRequest: (Float, Float) -> Unit, modif
                     drawRect(Color.White, tl, sz, style = Stroke(1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))))
                 }
                 drawOverlay(vm, tool, points, dragStart, dragEnd, offset, scale, accent)
+                live?.let { drawLiveTransform(it, vm.doc.active?.bounds ?: listOf(0, 0, doc.width, doc.height), offset, scale, accent) }
+            }
+        }
+        live?.let { t ->
+            Surface(Modifier.align(Alignment.TopCenter).padding(8.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), shape = MaterialTheme.shapes.small) {
+                Text(
+                    Fmt.ltr("${Fmt.percent(context, t.scale.toDouble())} · ${Fmt.int(context, t.rotationDeg.roundToInt())}° · Δ ${Fmt.int(context, t.dx.roundToInt())}, ${Fmt.int(context, t.dy.roundToInt())}"),
+                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp).testTag("live_transform"),
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
         }
         if (dragStart != null && dragEnd != null && tool == Tool.MOVE) {
@@ -196,6 +233,37 @@ fun CanvasArea(vm: EditorViewModel, onTextRequest: (Float, Float) -> Unit, modif
             Text(Fmt.percent(context, scale.toDouble()), Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
         }
     }
+}
+
+/** Angle (radians, screen space, clockwise-positive) of the line through the first two pointers. */
+private fun angleOf(pressed: List<PointerInputChange>): Float {
+    val a = pressed[0].position
+    val b = pressed[1].position
+    return kotlin.math.atan2(b.y - a.y, b.x - a.x)
+}
+
+/** Outline of the active layer's bounds as the live transform will place them. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLiveTransform(t: LiveTransform, b: List<Int>, offset: Offset, scale: Float, accent: Color) {
+    val rad = Math.toRadians(t.rotationDeg.toDouble())
+    val cs = kotlin.math.cos(rad).toFloat()
+    val sn = kotlin.math.sin(rad).toFloat()
+    fun map(x: Float, y: Float): Offset {
+        val rx = (x - t.pivot.x) * t.scale
+        val ry = (y - t.pivot.y) * t.scale
+        val dx = t.pivot.x + rx * cs - ry * sn + t.dx
+        val dy = t.pivot.y + rx * sn + ry * cs + t.dy
+        return Offset(offset.x + dx * scale, offset.y + dy * scale)
+    }
+    val x0 = b[0].toFloat(); val y0 = b[1].toFloat(); val x1 = x0 + b[2]; val y1 = y0 + b[3]
+    val corners = listOf(map(x0, y0), map(x1, y0), map(x1, y1), map(x0, y1))
+    val path = androidx.compose.ui.graphics.Path().apply {
+        moveTo(corners[0].x, corners[0].y)
+        corners.drop(1).forEach { lineTo(it.x, it.y) }
+        close()
+    }
+    drawPath(path, Color.Black, style = Stroke(3f))
+    drawPath(path, accent, style = Stroke(1.5f))
+    corners.forEach { drawCircle(Color.White, 6f, it); drawCircle(accent, 6f, it, style = Stroke(2f)) }
 }
 
 private fun pressureOf(c: PointerInputChange): Float = c.pressure.takeIf { it > 0f } ?: 1f

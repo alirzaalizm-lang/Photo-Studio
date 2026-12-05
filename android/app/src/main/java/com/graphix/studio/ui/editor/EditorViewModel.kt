@@ -396,6 +396,23 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         launch("edit.transform", json("dx" to dx.toDouble(), "dy" to dy.toDouble()))
     }
 
+    /** Move tool: two fingers scale/rotate/move the active layer instead of zooming the view. */
+    var twoFingerTransform by mutableStateOf(true)
+
+    /** Commits a two-finger transform: uniform scale and clockwise rotation about `t.pivot`. */
+    fun commitLiveTransform(t: LiveTransform) {
+        if (kotlin.math.abs(t.scale - 1f) < 0.005f && kotlin.math.abs(t.rotationDeg) < 0.2f && kotlin.math.hypot(t.dx, t.dy) < 0.5f) return
+        launch(
+            "edit.transform",
+            json(
+                "scaleX" to t.scale * 100.0, "scaleY" to t.scale * 100.0,
+                "rotate" to t.rotationDeg.toDouble(),
+                "dx" to t.dx.toDouble(), "dy" to t.dy.toDouble(),
+                "reference" to jarr(t.pivot.x.toDouble(), t.pivot.y.toDouble()),
+            ),
+        )
+    }
+
     fun transform(scaleX: Double, scaleY: Double, rotate: Double) =
         launch("edit.transform", json("scaleX" to scaleX, "scaleY" to scaleY, "rotate" to rotate))
 

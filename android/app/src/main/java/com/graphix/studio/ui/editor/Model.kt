@@ -1,6 +1,7 @@
 package com.graphix.studio.ui.editor
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.geometry.Offset
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -24,6 +25,8 @@ data class LayerNode(
     val hasMask: Boolean,
     val clipped: Boolean,
     val isGroup: Boolean,
+    /** Content bounds [x, y, width, height] in document pixels; null for layers without pixels. */
+    val bounds: List<Int>? = null,
 )
 
 @Immutable
@@ -64,6 +67,7 @@ data class DocInfo(
                         hasMask = l.optBoolean("hasMask"),
                         clipped = l.optBoolean("clipped"),
                         isGroup = children != null,
+                        bounds = l.optJSONArray("bounds")?.takeIf { it.length() == 4 }?.let { b -> (0 until 4).map { b.optInt(it) } },
                     )
                     if (children != null && l.optBoolean("expanded", true)) walk(children, depth + 1)
                 }
@@ -166,3 +170,7 @@ fun parseHex(s: String): Int? {
 
 /** One entry of the engine's brush library (`brush.presets.list`). */
 data class BrushPresetInfo(val name: String, val builtin: Boolean, val size: Double, val sampled: Boolean)
+
+/** A two-finger layer transform in progress (Move tool): about `pivot`, in document pixels. */
+@Immutable
+data class LiveTransform(val pivot: Offset, val scale: Float, val rotationDeg: Float, val dx: Float, val dy: Float)

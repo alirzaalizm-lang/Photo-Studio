@@ -197,6 +197,10 @@ fun PropertiesPanel(vm: EditorViewModel) {
             }
             Tool.MOVE -> {
                 Text(stringResource(R.string.move_hint), style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.two_finger_transform), Modifier.weight(1f))
+                    Switch(vm.twoFingerTransform, { vm.twoFingerTransform = it }, modifier = Modifier.testTag("two_finger_transform"))
+                }
                 SectionTitle(stringResource(R.string.transform))
                 var sx by remember { mutableFloatStateOf(100f) }
                 var sy by remember { mutableFloatStateOf(100f) }

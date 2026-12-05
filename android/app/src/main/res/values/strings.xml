@@ -212,4 +212,5 @@
     <string name="brush_round">Round</string>
     <string name="import_abr">Import .abr</string>
     <string name="import_font">Import font (TTF/OTF)</string>
+    <string name="two_finger_transform">Two fingers transform the layer (pinch = scale, twist = rotate, drag = move)</string>
 </resources>

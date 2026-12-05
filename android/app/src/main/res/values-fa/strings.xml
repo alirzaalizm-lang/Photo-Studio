@@ -212,4 +212,5 @@
     <string name="brush_round">گرد</string>
     <string name="import_abr">وارد کردن ‎.abr</string>
     <string name="import_font">وارد کردن فونت (TTF/OTF)</string>
+    <string name="two_finger_transform">دو انگشت لایه را تغییر شکل می‌دهد (نیشگون = مقیاس، چرخاندن = دوران، کشیدن = جابه‌جایی)</string>
 </resources>
