@@ -208,4 +208,7 @@
     <string name="offset_check_seams">جابه‌جایی ½ برای بررسی درز کاشی</string>
     <string name="copyright_line">© 2026 Alireza</string>
     <string name="created_by">طراحی و ساخت: Alireza (علیرضا)</string>
+    <string name="brush_tip">نوک قلم‌مو</string>
+    <string name="brush_round">گرد</string>
+    <string name="import_abr">وارد کردن ‎.abr</string>
 </resources>

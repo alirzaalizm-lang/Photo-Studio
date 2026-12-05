@@ -1,6 +1,7 @@
 package com.graphix.studio
 
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -25,6 +26,7 @@ class EditorUiTest {
 
     @Test
     fun t25_launchCreateDrawUndoAndPanels() {
+        rule.onNodeWithTag("copyright").assertTextContains("Alireza", substring = true)
         rule.onNodeWithTag("home_new").performClick()
         rule.onNodeWithTag("new_width").performTextReplacement("600")
         rule.onNodeWithTag("new_height").performTextReplacement("400")

@@ -72,6 +72,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     var brushHardness by mutableStateOf(0.8f)
     var brushOpacity by mutableStateOf(1f)
     var brushFlow by mutableStateOf(1f)
+
+    /** The engine's brush presets (built-in and imported .abr); null = plain round brush. */
+    var brushPresets by mutableStateOf(listOf<BrushPresetInfo>())
+        private set
+    var brushPreset by mutableStateOf<String?>(null)
     var usePressure by mutableStateOf(true)
     var tolerance by mutableStateOf(32f)
     var contiguous by mutableStateOf(true)
@@ -124,7 +129,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun has(id: String) = commands.isEmpty() || id in commands
 
-    private fun say(msg: String) {
+    fun say(msg: String) {
         _messages.tryEmit(msg)
     }
 
@@ -324,6 +329,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             "flow" to brushFlow.toDouble(),
             "color" to hex(foreground),
         )
+        brushPreset?.let { params.put("preset", it); params.remove("hardness") }
         if (erase) { params.put("erase", true); params.put("mode", "clear") }
         launch("paint.stroke", params)
     }
@@ -574,6 +580,33 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             val r = exec("pattern.delete", json("pattern" to patternRef(p)), refreshAfter = false)
             if (r.ok) loadLibraries()
         }
+    }
+
+    suspend fun loadBrushPresets() {
+        if (!has("brush.presets.list")) return
+        val r = Engine.run("brush.presets.list")
+        brushPresets = r.obj?.optJSONArray("presets")?.objects()?.map {
+            BrushPresetInfo(it.optString("name"), it.optBoolean("builtin"), it.optDouble("size", 20.0), it.optString("tip") == "sampled")
+        }.orEmpty()
+    }
+
+    fun pickBrushPreset(p: BrushPresetInfo?) {
+        brushPreset = p?.name
+        if (p != null) brushSize = p.size.toFloat().coerceIn(1f, 500f)
+    }
+
+    /** Imports a Photoshop .abr brush file into the engine's brush library. */
+    suspend fun importBrushes(bytes: ByteArray, name: String): Int {
+        val b64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+        val r = Engine.run("brush.presets.importAbr", json("data" to b64, "group" to name.substringBeforeLast('.')))
+        if (!r.ok) {
+            say(r.error ?: "import failed")
+            return 0
+        }
+        loadBrushPresets()
+        val imported = r.obj?.optJSONArray("imported")
+        if (imported != null && imported.length() > 0) pickBrushPreset(brushPresets.firstOrNull { it.name == imported.optString(0) })
+        return r.obj?.optInt("count") ?: 0
     }
 
     suspend fun importPatterns(bytes: ByteArray, name: String): Int {

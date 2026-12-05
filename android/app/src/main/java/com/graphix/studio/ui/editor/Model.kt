@@ -163,3 +163,6 @@ fun parseHex(s: String): Int? {
     val v = t.toLongOrNull(16) ?: return null
     return if (t.length == 6) (0xFF000000L or v).toInt() else v.toInt()
 }
+
+/** One entry of the engine's brush library (`brush.presets.list`). */
+data class BrushPresetInfo(val name: String, val builtin: Boolean, val size: Double, val sampled: Boolean)

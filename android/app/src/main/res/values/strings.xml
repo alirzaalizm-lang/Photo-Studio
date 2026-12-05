@@ -208,4 +208,7 @@
     <string name="offset_check_seams">Offset ½ to check tile seams</string>
     <string name="copyright_line">© 2026 Alireza</string>
     <string name="created_by">Designed and developed by Alireza.</string>
+    <string name="brush_tip">Brush tip</string>
+    <string name="brush_round">Round</string>
+    <string name="import_abr">Import .abr</string>
 </resources>

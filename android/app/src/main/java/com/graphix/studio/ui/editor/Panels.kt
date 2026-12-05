@@ -1,5 +1,7 @@
 package com.graphix.studio.ui.editor
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -26,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.graphix.studio.R
 import com.graphix.studio.engine.json
 import com.graphix.studio.util.Fmt
+import kotlinx.coroutines.launch
 
 val BLEND_MODES = listOf(
     "Normal", "Dissolve", "Darken", "Multiply", "Color Burn", "Linear Burn", "Lighten", "Screen", "Color Dodge", "Linear Dodge (Add)",
@@ -139,8 +142,11 @@ fun PropertiesPanel(vm: EditorViewModel) {
         Text(stringResource(def.label), style = MaterialTheme.typography.titleMedium)
         when (vm.tool) {
             Tool.BRUSH, Tool.ERASER -> {
+                BrushPresetRow(vm)
                 LabeledSlider(stringResource(R.string.size), vm.brushSize, 1f..500f, { vm.brushSize = it }, "px")
-                LabeledSlider(stringResource(R.string.hardness), vm.brushHardness * 100, 0f..100f, { vm.brushHardness = it / 100 }, "%")
+                if (vm.brushPreset == null) {
+                    LabeledSlider(stringResource(R.string.hardness), vm.brushHardness * 100, 0f..100f, { vm.brushHardness = it / 100 }, "%")
+                }
                 LabeledSlider(stringResource(R.string.opacity), vm.brushOpacity * 100, 1f..100f, { vm.brushOpacity = it / 100 }, "%")
                 LabeledSlider(stringResource(R.string.flow), vm.brushFlow * 100, 1f..100f, { vm.brushFlow = it / 100 }, "%")
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -321,5 +327,28 @@ fun AdjustPanel(vm: EditorViewModel) {
             AssistChip({ vm.launch("layer.layerStyle.clear") }, { Text(stringResource(R.string.fx_clear)) })
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Brush tips from the engine's library, plus Photoshop .abr import. */
+@Composable
+private fun BrushPresetRow(vm: EditorViewModel) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { if (vm.brushPresets.isEmpty()) vm.loadBrushPresets() }
+    val abr = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val bytes = vm.files.readBytes(uri) ?: return@launch
+            val n = vm.importBrushes(bytes, vm.files.displayName(uri))
+            if (n > 0) vm.say(context.getString(R.string.imported_n, n))
+        }
+    }
+    SectionTitle(stringResource(R.string.brush_tip))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FilterChip(vm.brushPreset == null, { vm.pickBrushPreset(null) }, { Text(stringResource(R.string.brush_round)) }, modifier = Modifier.testTag("brush_round"))
+        vm.brushPresets.forEach { p ->
+            FilterChip(vm.brushPreset == p.name, { vm.pickBrushPreset(p) }, { Text(p.name, maxLines = 1) })
+        }
+        AssistChip({ abr.launch(arrayOf("application/octet-stream", "*/*")) }, { Text(stringResource(R.string.import_abr)) }, leadingIcon = { Icon(Icons.Default.Add, null) })
     }
 }
