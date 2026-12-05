@@ -1,6 +1,6 @@
 # PhotoStudio for Android: test report
 
-**Evidence:** GitHub Actions run [47548990293](https://github.com/alirzaalizm-lang/Photo-Studio/actions/runs/47548990293), commit `32c9b7b`, 5 Dec 2026. Every result below comes from that run's logs and its commit comments. Nothing is reported as passing without one.
+**Evidence:** GitHub Actions runs [47548990293](https://github.com/alirzaalizm-lang/Photo-Studio/actions/runs/47548990293) (commit `32c9b7b`) and [47552734620](https://github.com/alirzaalizm-lang/Photo-Studio/actions/runs/47552734620) (commit `a6a861f`, per-ABI APKs), 5 Dec 2026. Both runs passed all suites below. Every result below comes from that run's logs and its commit comments. Nothing is reported as passing without one.
 
 | Suite | Where | Result |
 |---|---|---|
@@ -13,7 +13,8 @@
 
 ## Device measurements (API 24 emulator, from the same run)
 
-- Cold start (`am start -W`, three runs): 757 / 776 / 770 ms.
+- Cold start (`am start -W`): 757–776 ms in run 47548990293, 624–629 ms in run 47552734620 (API 24). On the API 34 emulator, about 2.4 s.
+- Release APK sizes: arm64-v8a 30 MB, armeabi-v7a 28 MB, x86_64 33 MB, universal 88 MB.
 - Idle memory after launch (TOTAL PSS): about 45 MB.
 
 ## The 25 tests
