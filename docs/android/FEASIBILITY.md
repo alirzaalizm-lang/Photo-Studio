@@ -1,6 +1,6 @@
-# Graphix Studio for Android: feasibility and architecture decision (Phases 1–2)
+# PhotoStudio for Android: feasibility and architecture decision (Phases 1–2)
 
-**Graphix Studio** is an independent Android port. It is not affiliated with or endorsed by PhotoCraft or the ArtCraft Team. Their names are used only to credit the engine. ArtCraft's name, wordmark and logos are trademarks and are not used (upstream `NOTICE`, `docs/brand/LICENSE-brand.txt`).
+**PhotoStudio** is an independent Android port. It is not affiliated with or endorsed by PhotoCraft or the ArtCraft Team. Their names are used only to credit the engine. ArtCraft's name, wordmark and logos are trademarks and are not used (upstream `NOTICE`, `docs/brand/LICENSE-brand.txt`).
 
 Upstream analysed: <https://github.com/storytold/photocraft> at commit `120b95757ac3939a8023049ad4bd1debf2418057` (5 Dec 2026, workspace version 0.23.1, early alpha). It is pinned as the git submodule `upstream/photocraft` and is **not modified**.
 
@@ -88,4 +88,4 @@ To lower it later, set `ANDROID_PLATFORM=21`, rebuild, check `llvm-readelf --dyn
 
 ## 7. Seamless pattern tiling
 
-This already exists upstream. `photocraft-compose/src/pattern.rs` renders patterns so that "scaled ones stay seamless", and `filter.other.offset` with `undefinedAreas: "wrap"` is upstream's offset filter for checking tile seams. Graphix Studio adds nothing new here. The Pattern panel's large preview is rendered by the engine's own pattern fill, and an "Offset ½" button runs the upstream filter.
+This already exists upstream. `photocraft-compose/src/pattern.rs` renders patterns so that "scaled ones stay seamless", and `filter.other.offset` with `undefinedAreas: "wrap"` is upstream's offset filter for checking tile seams. PhotoStudio adds nothing new here. The Pattern panel's large preview is rendered by the engine's own pattern fill, and an "Offset ½" button runs the upstream filter.

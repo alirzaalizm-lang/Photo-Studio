@@ -1,7 +1,9 @@
-GRAPHIX STUDIO — open-source notices
+PhotoStudio — © 2026 Alireza. Designed and developed by Alireza.
+
+Open-source notices
 ====================================
 
-Graphix Studio is an independent Android port. It is not affiliated with or endorsed by the PhotoCraft project or the ArtCraft Team. No ArtCraft/PhotoCraft trademarks or logos are used as this app's branding.
+PhotoStudio is an independent Android port. It is not affiliated with or endorsed by the PhotoCraft project or the ArtCraft Team. No ArtCraft/PhotoCraft trademarks or logos are used as this app's branding.
 
 Image engine: PhotoCraft (https://github.com/storytold/photocraft), commit 120b95757ac3939a8023049ad4bd1debf2418057, used unmodified.
 

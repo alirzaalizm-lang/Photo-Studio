@@ -108,7 +108,9 @@ fun SettingsPanel(vm: EditorViewModel) {
         LabeledSlider(stringResource(R.string.autosave_every), autosave, 15f..600f, { autosave = it }, "s", onDone = { vm.prefs.autosaveSeconds = autosave.toInt() })
         LabeledSlider(stringResource(R.string.checker_size), checker, 4f..32f, { checker = it }, "px", onDone = { vm.prefs.checkerSize = checker.toInt() })
         SectionTitle(stringResource(R.string.about))
-        Text("GRAPHIX STUDIO ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
+        Text("PhotoStudio ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.copyright_line), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.created_by), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.about_engine), style = MaterialTheme.typography.bodySmall)
         Text(Fmt.ltr(info), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onClick = { showLicenses = true }) { Text(stringResource(R.string.licenses)) }

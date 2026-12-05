@@ -322,7 +322,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             "flow" to brushFlow.toDouble(),
             "color" to hex(foreground),
         )
-        if (erase) params.put("erase", true)
+        if (erase) { params.put("erase", true); params.put("mode", "clear") }
         launch("paint.stroke", params)
     }
 

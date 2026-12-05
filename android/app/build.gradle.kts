@@ -20,7 +20,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.graphix.studio"
+        applicationId = "com.alireza.photostudio"
         // API 24 (Android 7.0): see docs/android/FEASIBILITY.md § Minimum SDK.
         minSdk = 24
         targetSdk = 35

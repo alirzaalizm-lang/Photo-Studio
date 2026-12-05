@@ -104,7 +104,7 @@ class EngineDeviceTest {
         run("layer.new.layer", json("name" to "Ink"))
         run("paint.stroke", json("points" to jarr(jarr(20, 60, 0.2), jarr(100, 60, 1.0), jarr(180, 60, 0.3)), "size" to 20, "hardness" to 1, "color" to "#0000ff"))
         assertEquals(0x0000FF, px(pixels(200, 120), 200, 100, 60))
-        run("paint.stroke", json("points" to jarr(jarr(100, 20), jarr(100, 100)), "size" to 30, "hardness" to 1, "erase" to true))
+        run("paint.stroke", json("points" to jarr(jarr(100, 20), jarr(100, 100)), "size" to 30, "hardness" to 1, "erase" to true, "mode" to "clear"))
         assertNotEquals(0x0000FF, px(pixels(200, 120), 200, 100, 60))
     }
 

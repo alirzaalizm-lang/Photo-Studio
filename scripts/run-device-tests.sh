@@ -5,13 +5,13 @@ set -uo pipefail
 API="${1:-?}"
 OUT=device-results
 mkdir -p "$OUT"
-PKG=com.graphix.studio.debug
+PKG=com.alireza.photostudio.debug
 adb wait-for-device
 adb shell getprop ro.build.version.sdk > "$OUT/sdk.txt"
 adb shell getprop ro.product.cpu.abilist >> "$OUT/sdk.txt"
 adb logcat -c || true
-adb install -r -t dist/GraphixStudio-debug.apk 2>&1 | tee "$OUT/install.txt"
-adb install -r -t dist/GraphixStudio-androidTest.apk 2>&1 | tee -a "$OUT/install.txt"
+adb install -r -t dist/PhotoStudio-debug.apk 2>&1 | tee "$OUT/install.txt"
+adb install -r -t dist/PhotoStudio-androidTest.apk 2>&1 | tee -a "$OUT/install.txt"
 
 # Cold start of the real app (launcher activity), three times.
 for i in 1 2 3; do

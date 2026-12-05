@@ -1,11 +1,11 @@
-# Installing and building Graphix Studio for Android
+# Installing and building PhotoStudio for Android
 
 ## Install a CI-built APK
 
 Every push to the branch builds APKs from source in GitHub Actions, in the **Android** workflow.
 
 1. Open the latest *Android preview* pre-release on the repository's **Releases** page, or the Actions run artifact named `apks`.
-2. Download `GraphixStudio-release.apk`. `GraphixStudio-debug.apk` can be installed beside it; it uses the id `com.graphix.studio.debug`.
+2. Download `PhotoStudio-release.apk`. `PhotoStudio-debug.apk` can be installed beside it; it uses the id `com.graphix.studio.debug`.
 3. Check it against `SHA256SUMS.txt`, if you like.
 4. On the phone, open the APK and allow "Install unknown apps" for your browser or file manager when Android asks.
 
@@ -14,7 +14,7 @@ Requirements: Android 7.0 (API 24) or newer; an arm64-v8a, x86_64 or armeabi-v7a
 With `adb`:
 
 ```sh
-adb install -r GraphixStudio-release.apk
+adb install -r PhotoStudio-release.apk
 ```
 
 If an install fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the installed copy was signed with a different (throwaway CI) key. Uninstall it first. Your projects live in app storage, so export them before uninstalling.

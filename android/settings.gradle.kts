@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "GraphixStudio"
+rootProject.name = "PhotoStudio"
 include(":app")

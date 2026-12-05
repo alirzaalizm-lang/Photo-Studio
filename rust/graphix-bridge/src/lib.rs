@@ -293,6 +293,8 @@ mod tests {
         for ext in ["psd", "png", "jpg", photocraft_format::EXTENSION] {
             let path = dir.join(format!("t.{ext}"));
             let path = path.to_str().expect("utf-8 temp path");
+            // Opening a file makes it the active document; always save the original (index 0).
+            assert_eq!(parse(&b.set_active(0))["ok"], true);
             let saved = parse(&b.run("file.saveACopy", &json!({"path": path}).to_string()));
             assert_eq!(saved["ok"], true, "save {ext}: {saved}");
             let opened = parse(&b.open_file(path, &format!("t.{ext}"), 0, false));

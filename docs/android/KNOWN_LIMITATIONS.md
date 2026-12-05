@@ -1,4 +1,4 @@
-# Graphix Studio for Android: known limitations
+# PhotoStudio for Android: known limitations
 
 This status is honest as of the commit that contains this file. Anything not listed in [TEST_REPORT.md](TEST_REPORT.md) as passing on a device should be treated as unverified.
 

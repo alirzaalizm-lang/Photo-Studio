@@ -1,6 +1,6 @@
 name: Android
 
-# Builds the PhotoCraft engine + Graphix JNI bridge for Android, the Graphix Studio APKs, and runs
+# Builds the PhotoCraft engine + JNI bridge for Android, the PhotoStudio APKs, and runs
 # the host, JVM and on-device (emulator) test suites. Every APK is built from source here with
 # official toolchains (rustup, the runner's Android SDK/NDK, Gradle). Results are also posted as
 # commit comments so they can be read through the REST API.
@@ -196,7 +196,7 @@ jobs:
           else
             PW=$(openssl rand -hex 16)
             keytool -genkeypair -v -keystore "$KS" -storepass "$PW" -keypass "$PW" -alias graphix \
-              -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Graphix Studio CI, O=Graphix Studio" >/dev/null 2>&1
+              -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=PhotoStudio CI, O=PhotoStudio" >/dev/null 2>&1
             echo "::add-mask::$PW"
             echo "GRAPHIX_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
             echo "GRAPHIX_KEY_ALIAS=graphix" >> "$GITHUB_ENV"
@@ -219,9 +219,9 @@ jobs:
             ls -la "$apk" | tee -a "$GITHUB_STEP_SUMMARY"
           done
           mkdir -p dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/GraphixStudio-debug.apk
-          cp android/app/build/outputs/apk/release/app-release.apk dist/GraphixStudio-release.apk
-          cp android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk dist/GraphixStudio-androidTest.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/PhotoStudio-debug.apk
+          cp android/app/build/outputs/apk/release/app-release.apk dist/PhotoStudio-release.apk
+          cp android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk dist/PhotoStudio-androidTest.apk
           (cd dist && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
@@ -325,5 +325,5 @@ jobs:
           NOTES="Automated build of ${GITHUB_SHA} from ${GITHUB_REF_NAME}. Alpha — see docs/android/KNOWN_LIMITATIONS.md.
           On-device test job result: ${DEVICE_RESULT} (details in the commit comments and the Actions run).
           Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          gh release create "$TAG" dist/GraphixStudio-debug.apk dist/GraphixStudio-release.apk dist/SHA256SUMS.txt \
-            --prerelease --target "$GITHUB_SHA" --title "Graphix Studio Android preview (${GITHUB_SHA::7})" --notes "$NOTES"
+          gh release create "$TAG" dist/PhotoStudio-debug.apk dist/PhotoStudio-release.apk dist/SHA256SUMS.txt \
+            --prerelease --target "$GITHUB_SHA" --title "PhotoStudio Android preview (${GITHUB_SHA::7})" --notes "$NOTES"
