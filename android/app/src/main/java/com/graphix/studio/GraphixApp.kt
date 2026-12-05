@@ -7,8 +7,18 @@ import android.util.Log
 import com.graphix.studio.data.Prefs
 import com.graphix.studio.engine.Engine
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class GraphixApp : Application() {
+    /** Background work that outlives screens (font registration at start-up). */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Fonts imported by the user (Text tool › Import font). */
+    val userFontsDir: File get() = File(filesDir, "user-fonts").apply { mkdirs() }
+
     /** Total RAM in MB as Android reports it. */
     var totalRamMb: Long = 0
         private set
@@ -48,6 +58,8 @@ class GraphixApp : Application() {
         if (Engine.available) {
             val r = Engine.initBlocking(env)
             if (!r.ok) engineInitError = r.error
+            // Fonts the user imported live in user-fonts/ and are registered at every start.
+            if (r.ok) userFontsDir.listFiles()?.let { fs -> appScope.launch { fs.forEach { Engine.registerFont(it.absolutePath) } } }
         } else {
             engineInitError = Engine.loadError
         }

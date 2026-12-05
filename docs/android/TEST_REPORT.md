@@ -17,7 +17,7 @@
 - Release APK sizes: arm64-v8a 30 MB, armeabi-v7a 28 MB, x86_64 33 MB, universal 88 MB.
 - Idle memory after launch (TOTAL PSS): about 45 MB.
 
-## The tests (T01–T31)
+## The tests (T01–T32)
 
 T01–T24 (`EngineDeviceTest`) run inside the real app process on Android, using the real engine library. They check rendered **pixels**, not just "no error". T25 (`EditorUiTest`) drives the actual Compose UI.
 
@@ -53,6 +53,7 @@ T01–T24 (`EngineDeviceTest`) run inside the real app process on Android, using
 | T28 | Save through content URIs | PNG, JPEG, PSD and `.pcraft` are written through a `content://` URI (the same `ContentResolver` path the SAF save dialog uses). PNG/JPEG decode with the stroke intact. |
 | T29 | Open from a content URI | A PSD read through `content://` keeps its layers, and the display name is resolved. |
 | T30 | Autosave recovery | An autosave plus its metadata are listed as recoverable after the session dies; reopening keeps the Persian text layer; clearing removes it. |
+| T32 | Font import | A TTF registered at runtime renders a Persian/English text layer; a non-font file is refused. |
 | T31 | Brush presets | The engine ships presets, a stroke with a preset paints, and an unknown preset is an error rather than a crash. |
 
 ## Not verified (honest gaps)

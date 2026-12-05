@@ -194,6 +194,13 @@ pub extern "system" fn Java_com_graphix_studio_engine_NativeBridge_nativeOpen<'l
     json_call(&mut env, move |_| bridge().open_file(&path, &name, cap, approve_high_memory != 0))
 }
 
+/// Register the font file at `path` for text layers in this process.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_graphix_studio_engine_NativeBridge_nativeRegisterFont<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, path: JString<'l>) -> jstring {
+    let path = string_arg(&mut env, &path);
+    json_call(&mut env, move |_| bridge().register_font(&path))
+}
+
 /// Make document `index` active.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_graphix_studio_engine_NativeBridge_nativeSetActive<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, index: jint) -> jstring {

@@ -148,6 +148,23 @@ impl Bridge {
     /// `display_name` is the user-visible file name (it picks the importer and names the tab).
     /// `max_pixel_bytes` caps the decoded PSD/TIFF pixels (0 = the engine's adaptive budget); a
     /// file over the cap is refused with an error rather than exhausting memory.
+    /// Registers the font file at `path` (TTF/OTF/TTC) with the engine's shared text engine for
+    /// this process, so text layers and `type.fonts` can use it. Returns the families it adds.
+    pub fn register_font(&mut self, path: &str) -> String {
+        let bytes = match std::fs::read(path) {
+            Ok(b) => b,
+            Err(e) => return err(format!("{path}: {e}")),
+        };
+        if photocraft_text::fonts::face_count(&bytes) == 0 {
+            return err("not a font file (TTF, OTF or TTC expected)");
+        }
+        let families = photocraft_text::shared().lock().unwrap_or_else(|e| e.into_inner()).register_font_data(bytes);
+        if families.is_empty() {
+            return err("the font has no usable family name");
+        }
+        ok(json!({ "families": families }), self)
+    }
+
     pub fn open_file(&mut self, path: &str, display_name: &str, max_pixel_bytes: u64, approve_high_memory: bool) -> String {
         let p = std::path::Path::new(path);
         let lower = display_name.to_ascii_lowercase();
@@ -261,6 +278,23 @@ impl Bridge {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn imported_fonts_become_available_to_text_layers() {
+        let mut b = Bridge::new();
+        let font = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts/JetBrainsMono-Regular.ttf");
+        let r = parse(&b.register_font(font));
+        assert_eq!(r["ok"], true, "{r}");
+        let family = r["result"]["families"][0].as_str().expect("family").to_string();
+        let listed = parse(&b.run("type.fonts", "{}"));
+        assert!(listed.to_string().contains(&family), "{family} missing from {listed}");
+        assert_eq!(parse(&b.run("file.new", r#"{"width":200,"height":60,"background":"white"}"#))["ok"], true);
+        let t = parse(&b.run("type.create", &json!({"x": 5, "y": 40, "text": "Font", "size": 24, "font": family}).to_string()));
+        assert_eq!(t["ok"], true, "{t}");
+        // Not a font: an error envelope, no panic.
+        let bad = parse(&b.register_font(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")));
+        assert_eq!(bad["ok"], false);
+    }
+
     use super::*;
 
     fn parse(s: &str) -> Value {

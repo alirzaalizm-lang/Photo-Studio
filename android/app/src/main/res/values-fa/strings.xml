@@ -211,4 +211,5 @@
     <string name="brush_tip">نوک قلم‌مو</string>
     <string name="brush_round">گرد</string>
     <string name="import_abr">وارد کردن ‎.abr</string>
+    <string name="import_font">وارد کردن فونت (TTF/OTF)</string>
 </resources>

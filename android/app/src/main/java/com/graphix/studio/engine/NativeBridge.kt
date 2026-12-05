@@ -29,6 +29,7 @@ object NativeBridge {
     external fun nativeDocumentSize(): IntArray?
     external fun nativeRender(x0: Int, y0: Int, x1: Int, y1: Int, outW: Int, outH: Int, checker: Int, out: ByteArray): IntArray
     external fun nativeOpen(path: String, displayName: String, maxPixelBytes: Long, approveHighMemory: Boolean): String
+    external fun nativeRegisterFont(path: String): String
     external fun nativeSetActive(index: Int): String
     external fun nativeSwatch(command: String, params: String, outW: Int, outH: Int, checker: Int, out: ByteArray): IntArray
 }

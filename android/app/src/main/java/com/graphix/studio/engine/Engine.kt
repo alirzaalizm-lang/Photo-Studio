@@ -83,6 +83,10 @@ object Engine {
     suspend fun open(path: String, displayName: String, maxPixelBytes: Long, approve: Boolean): Reply =
         call { if (available) Reply.parse(NativeBridge.nativeOpen(path, displayName, maxPixelBytes, approve)) else Reply.failure("engine unavailable") }
 
+    /** Make a TTF/OTF/TTC file usable by text layers for this process; result {families}. */
+    suspend fun registerFont(path: String): Reply =
+        call { if (available) Reply.parse(NativeBridge.nativeRegisterFont(path)) else Reply.failure("engine unavailable") }
+
     suspend fun loadCommands(): Set<String> = call {
         if (!available) return@call emptySet()
         val r = Reply.parse(NativeBridge.nativeCommandList())

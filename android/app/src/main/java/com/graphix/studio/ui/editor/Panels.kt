@@ -185,7 +185,7 @@ fun PropertiesPanel(vm: EditorViewModel) {
             Tool.TEXT -> {
                 Text(stringResource(R.string.text_tool_hint), style = MaterialTheme.typography.bodySmall)
                 LabeledSlider(stringResource(R.string.text_size), vm.textSize, 6f..400f, { vm.textSize = it }, "pt")
-                OutlinedTextField(vm.textFont, { vm.textFont = it }, label = { Text(stringResource(R.string.font)) }, singleLine = true)
+                FontPicker(vm)
             }
             Tool.SHAPE -> {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -351,4 +351,34 @@ private fun BrushPresetRow(vm: EditorViewModel) {
         }
         AssistChip({ abr.launch(arrayOf("application/octet-stream", "*/*")) }, { Text(stringResource(R.string.import_abr)) }, leadingIcon = { Icon(Icons.Default.Add, null) })
     }
+}
+
+/** Font family menu (engine font list) plus import of TTF/OTF files. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FontPicker(vm: EditorViewModel) {
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (vm.fontFamilies.isEmpty()) vm.loadFonts() }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { vm.importFont(uri) }
+    }
+    ExposedDropdownMenuBox(open, { open = it }) {
+        OutlinedTextField(
+            vm.textFont, { vm.textFont = it },
+            label = { Text(stringResource(R.string.font)) },
+            singleLine = true,
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
+            modifier = Modifier.menuAnchor().fillMaxWidth(),
+        )
+        ExposedDropdownMenu(open, { open = false }) {
+            vm.fontFamilies.forEach { f -> DropdownMenuItem(text = { Text(f) }, onClick = { vm.textFont = f; open = false }) }
+        }
+    }
+    AssistChip(
+        { picker.launch(arrayOf("font/ttf", "font/otf", "font/collection", "application/x-font-ttf", "application/x-font-otf", "application/octet-stream")) },
+        { Text(stringResource(R.string.import_font)) },
+        leadingIcon = { Icon(Icons.Default.Add, null) },
+        modifier = Modifier.testTag("import_font"),
+    )
 }

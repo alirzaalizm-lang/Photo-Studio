@@ -226,4 +226,18 @@ class PersianFilesBrushDeviceTest {
         // An unknown preset is an error, not a crash.
         assertFalse(runBlocking { Engine.run("paint.stroke", json("points" to jarr(jarr(1, 1), jarr(5, 5)), "preset" to "no such brush")) }.ok)
     }
+
+    @Test
+    fun t32_importedFontRegistersAndRendersText() = runBlocking {
+        val f = File(ctx.cacheDir, "imported-font.ttf")
+        ctx.resources.openRawResource(R.font.vazirmatn_bold).use { input -> f.outputStream().use { input.copyTo(it) } }
+        val r = ok(Engine.registerFont(f.absolutePath), "register font").obj!!
+        val family = r.getJSONArray("families").getString(0)
+        assertTrue("family name: $family", family.isNotBlank())
+        newDoc(300, 100)
+        run("type.create", json("x" to 10, "y" to 70, "text" to "فونت Font", "size" to 48, "color" to "#000000", "font" to family))
+        assertTrue("imported font draws text", pixels(300, 100).count { Color.red(it) < 100 } > 150)
+        val notFont = File(ctx.cacheDir, "not-a-font.ttf").apply { writeText("hello") }
+        assertFalse("a non-font file must be refused", Engine.registerFont(notFont.absolutePath).ok)
+    }
 }

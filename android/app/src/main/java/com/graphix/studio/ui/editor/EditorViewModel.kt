@@ -84,6 +84,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     var shapeKind by mutableStateOf("rect")
     var textSize by mutableStateOf(48f)
     var textFont by mutableStateOf("Vazirmatn")
+
+    /** Font families the engine can use (built-in, Vazirmatn, user-imported). */
+    var fontFamilies by mutableStateOf(listOf<String>())
+        private set
     var bucketPattern by mutableStateOf(false)
     var gradientOpacity by mutableStateOf(100f)
 
@@ -580,6 +584,30 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             val r = exec("pattern.delete", json("pattern" to patternRef(p)), refreshAfter = false)
             if (r.ok) loadLibraries()
         }
+    }
+
+    suspend fun loadFonts() {
+        if (!has("type.fonts")) return
+        val arr = Engine.run("type.fonts").obj?.optJSONArray("families") ?: return
+        fontFamilies = (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+    }
+
+    /** Copies a font picked by the user into app storage and registers it with the engine. */
+    suspend fun importFont(uri: Uri): Boolean {
+        val app = getApplication<GraphixApp>()
+        val name = files.displayName(uri).replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        val bytes = files.readBytes(uri, 64L shl 20) ?: run { say("cannot read $name"); return false }
+        val dst = java.io.File(app.userFontsDir, name)
+        Engine.call { dst.writeBytes(bytes) }
+        val r = Engine.registerFont(dst.absolutePath)
+        if (!r.ok) {
+            Engine.call { dst.delete() }
+            say(r.error ?: "not a font")
+            return false
+        }
+        loadFonts()
+        r.obj?.optJSONArray("families")?.optString(0)?.takeIf { it.isNotBlank() }?.let { textFont = it }
+        return true
     }
 
     suspend fun loadBrushPresets() {
