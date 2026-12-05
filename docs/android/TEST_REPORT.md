@@ -1,15 +1,15 @@
 # PhotoStudio for Android: test report
 
-**Evidence:** GitHub Actions runs [47548990293](https://github.com/alirzaalizm-lang/Photo-Studio/actions/runs/47548990293) (commit `32c9b7b`) and [47552734620](https://github.com/alirzaalizm-lang/Photo-Studio/actions/runs/47552734620) (commit `a6a861f`, per-ABI APKs), 5 Dec 2026. Both runs passed all suites below. Every result below comes from that run's logs and its commit comments. Nothing is reported as passing without one.
+**Evidence:** GitHub Actions run [47565335415](https://github.com/alirzaalizm-lang/Photo-Studio/actions/runs/47565335415) (commit `dec03a5`), 5 Dec 2026, which passed every suite below. Earlier runs 47548990293 and 47552734620 passed T01–T25. Every result comes from the run logs and commit comments; nothing is reported as passing without one.
 
 | Suite | Where | Result |
 |---|---|---|
 | Engine `.so` build | arm64-v8a, x86_64, armeabi-v7a (NDK, API 24) | ✅ all three built |
-| Bridge host tests (real PhotoCraft engine) | x86_64 Linux | ✅ 4 / 4 |
+| Bridge host tests (real PhotoCraft engine) | x86_64 Linux | ✅ 5 / 5 |
 | JVM unit tests (number formatting, Persian digits, colours, bidi isolation) | JVM | ✅ 4 / 4 |
 | Debug + release APK build, signature check, 16 KB alignment check | CI | ✅ |
-| **On-device instrumentation tests T01–T25** | **Android emulator API 24 (Android 7.0), x86_64** | ✅ **25 / 25** |
-| **On-device instrumentation tests T01–T25** | **Android emulator API 34 (Android 14), x86_64** | ✅ **25 / 25** |
+| **On-device instrumentation tests T01–T33** | **Android emulator API 24 (Android 7.0), x86_64** | ✅ **33 / 33** |
+| **On-device instrumentation tests T01–T33** | **Android emulator API 34 (Android 14), x86_64** | ✅ **33 / 33** |
 
 ## Device measurements (API 24 emulator, from the same run)
 
@@ -19,7 +19,7 @@
 
 ## The tests (T01–T33)
 
-T01–T24 (`EngineDeviceTest`) run inside the real app process on Android, using the real engine library. They check rendered **pixels**, not just "no error". T25 (`EditorUiTest`) drives the actual Compose UI.
+T01–T24 (`EngineDeviceTest`) and T26–T32 (`PersianFilesBrushDeviceTest`) run inside the real app process on Android, using the real engine library. They check rendered **pixels**, not just "no error". T25 and T33 (`EditorUiTest`) drive the actual Compose UI.
 
 | # | Test | What is checked |
 |---|---|---|
