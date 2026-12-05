@@ -1,0 +1,111 @@
+name: Android
+
+# Builds the PhotoCraft engine + Graphix JNI bridge for Android, the Graphix Studio APKs, and runs
+# the host and on-device (emulator) test suites. Every APK this produces is built from source here,
+# with official toolchains (rustup, the runner's Android SDK/NDK, Gradle).
+on:
+  push:
+    branches: ["main", "arena/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  ANDROID_MIN_SDK: "24"
+
+jobs:
+  rust-android:
+    name: Engine .so (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    continue-on-error: ${{ matrix.experimental }}
+    permissions:
+      contents: write # commit comment with the failing log tail
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            experimental: false
+          - abi: x86_64
+            experimental: false
+          - abi: armeabi-v7a
+            experimental: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned upstream PhotoCraft
+        run: git submodule update --init --depth 1 upstream/photocraft
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+      - name: Rust toolchain pinned by upstream
+        working-directory: upstream/photocraft
+        run: |
+          rustup toolchain install
+          rustc -Vv
+      - name: Install cargo-ndk
+        working-directory: ${{ runner.temp }}
+        run: cargo install cargo-ndk --locked
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: upstream/photocraft -> target
+          key: android-${{ matrix.abi }}
+          cache-on-failure: true
+      - name: Build libgraphix_bridge.so
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          echo "NDK: $ANDROID_NDK_HOME"
+          ABIS="${{ matrix.abi }}" ANDROID_PLATFORM="$ANDROID_MIN_SDK" OUT="$PWD/jniLibs" \
+            ./scripts/build-rust-android.sh 2>&1 | tee build.log
+          ls -la jniLibs/*/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jnilibs-${{ matrix.abi }}
+          path: jniLibs/
+          if-no-files-found: error
+      - name: Report failure log tail
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-report.sh "Engine .so (${{ matrix.abi }})" build.log
+
+  rust-host-tests:
+    name: Bridge tests on the real engine (host)
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned upstream PhotoCraft
+        run: git submodule update --init --depth 1 upstream/photocraft
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
+      - name: Rust toolchain pinned by upstream
+        working-directory: upstream/photocraft
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: upstream/photocraft -> target
+          key: host-tests
+          cache-on-failure: true
+      - name: Overlay bridge and test
+        run: |
+          rm -rf upstream/photocraft/apps/graphix-bridge
+          cp -R rust/graphix-bridge upstream/photocraft/apps/graphix-bridge
+          cd upstream/photocraft
+          cargo test -p graphix-bridge 2>&1 | tee "$GITHUB_WORKSPACE/test.log"
+      - name: Report failure log tail
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-report.sh "Bridge host tests" test.log

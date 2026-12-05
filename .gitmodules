@@ -1,0 +1,4 @@
+[submodule "upstream/photocraft"]
+	path = upstream/photocraft
+	url = https://github.com/storytold/photocraft
+	shallow = true
