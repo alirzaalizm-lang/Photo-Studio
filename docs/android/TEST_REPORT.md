@@ -1,0 +1,57 @@
+# PhotoStudio for Android: test report
+
+**Evidence:** GitHub Actions run [47548990293](https://github.com/alirzaalizm-lang/Photo-Studio/actions/runs/47548990293), commit `32c9b7b`, 5 Dec 2026. Every result below comes from that run's logs and its commit comments. Nothing is reported as passing without one.
+
+| Suite | Where | Result |
+|---|---|---|
+| Engine `.so` build | arm64-v8a, x86_64, armeabi-v7a (NDK, API 24) | ✅ all three built |
+| Bridge host tests (real PhotoCraft engine) | x86_64 Linux | ✅ 4 / 4 |
+| JVM unit tests (number formatting, Persian digits, colours, bidi isolation) | JVM | ✅ 4 / 4 |
+| Debug + release APK build, signature check, 16 KB alignment check | CI | ✅ |
+| **On-device instrumentation tests T01–T25** | **Android emulator API 24 (Android 7.0), x86_64** | ✅ **25 / 25** |
+| **On-device instrumentation tests T01–T25** | **Android emulator API 34 (Android 14), x86_64** | ✅ **25 / 25** |
+
+## Device measurements (API 24 emulator, from the same run)
+
+- Cold start (`am start -W`, three runs): 757 / 776 / 770 ms.
+- Idle memory after launch (TOTAL PSS): about 45 MB.
+
+## The 25 tests
+
+T01–T24 (`EngineDeviceTest`) run inside the real app process on Android, using the real engine library. They check rendered **pixels**, not just "no error". T25 (`EditorUiTest`) drives the actual Compose UI.
+
+| # | Test | What is checked |
+|---|---|---|
+| T01 | Engine loads with full command registry | The `.so` loads on Android; the registry contains file/paint/gradient/pattern/type/save commands. |
+| T02 | New document | Requested size and background colour, read back from rendered pixels. |
+| T03 | Brush stroke, undo/redo | Stroke colour at the stroke centre; undo restores identical pixels; redo re-applies them. |
+| T04 | Pressure stroke and eraser | Pressure points accepted; clear-mode stroke removes paint on a pixel layer. |
+| T05 | Layers | Add, duplicate, reorder and delete, with layer counts. |
+| T06 | Layer opacity, blend, visibility | Pixel changes for each. |
+| T07 | Five gradient styles | Linear, radial, angle, reflected and diamond produce five different images. |
+| T08 | Gradient stops | Colour stops, opacity stops and reverse. |
+| T09 | Gradient fill layer and Gradient Overlay style | |
+| T10 | Pattern | Define a pattern, then a pattern fill layer with scale and rotation. |
+| T11 | Pattern overlay and fill | Seamless swatch rendering. |
+| T12 | Persian and mixed text | Vazirmatn is visible to the engine's font list; Persian and mixed Persian/English text layers render ink. |
+| T13 | Selections | Rectangle, lasso and magic wand, plus fill inside a selection. |
+| T14 | Transform | Move, scale and rotate. |
+| T15 | Image changes | Crop, rotate canvas and resize. |
+| T16 | Filters and adjustments | Change pixels. |
+| T17 | PSD | Save and reopen keeps the layers. |
+| T18 | Project (`.pcraft`) | Save and reopen keeps text editable. |
+| T19 | PNG/JPEG export | Files written by the engine decode with Android's `BitmapFactory`. |
+| T20 | Android-made images | PNG/JPEG written by Android open in the engine with correct pixels. |
+| T21 | Oversized file | Refused with an error, without crashing; the engine stays usable afterwards. |
+| T22 | Viewport render | Never upscales; region crops are correct. |
+| T23 | Swatch previews | Leave the user's document untouched. |
+| T24 | Errors and memory | Bad commands return errors, not crashes; `trimMemory` works. |
+| T25 | UI flow | Launch, create a 600×400 document, draw with a finger swipe, undo, open the Layers/Gradient/Pattern/Export panels. |
+
+## Not verified (honest gaps)
+
+- **No physical phone has been tested**, only emulators (x86_64). arm64 and armeabi-v7a builds compile and are packaged, but no test has run on an ARM device.
+- **Low-end performance is not measured.** There are no timings for large documents or slow devices, and no test on a real 2–3 GB RAM phone.
+- **The SAF pickers were not driven by tests.** The open/save dialogs, share sheet and autosave recovery after a process kill were not exercised. File I/O itself was tested via T17–T20.
+- **Persian is tested by ink presence only.** T12 checks that pixels are drawn, not that glyph shaping is correct. Visual review by a Persian reader is still needed.
+- **PSD compatibility with Photoshop is untested.** Round-trips stay inside the engine; see upstream gap G1 in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).

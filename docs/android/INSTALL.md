@@ -5,7 +5,12 @@
 Every push to the branch builds APKs from source in GitHub Actions, in the **Android** workflow.
 
 1. Open the latest *Android preview* pre-release on the repository's **Releases** page, or the Actions run artifact named `apks`.
-2. Download `PhotoStudio-release.apk`. `PhotoStudio-debug.apk` can be installed beside it; it uses the id `com.graphix.studio.debug`.
+2. Download the file for your phone:
+   - `PhotoStudio-arm64-v8a-release.apk`: almost every phone made since about 2017.
+   - `PhotoStudio-armeabi-v7a-release.apk`: old 32-bit phones (experimental).
+   - `PhotoStudio-universal-release.apk`: works on every device but is the largest download.
+
+   `PhotoStudio-universal-debug.apk` can be installed beside the release build; it uses the id `com.alireza.photostudio.debug`.
 3. Check it against `SHA256SUMS.txt`, if you like.
 4. On the phone, open the APK and allow "Install unknown apps" for your browser or file manager when Android asks.
 
@@ -14,7 +19,7 @@ Requirements: Android 7.0 (API 24) or newer; an arm64-v8a, x86_64 or armeabi-v7a
 With `adb`:
 
 ```sh
-adb install -r PhotoStudio-release.apk
+adb install -r PhotoStudio-arm64-v8a-release.apk
 ```
 
 If an install fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the installed copy was signed with a different (throwaway CI) key. Uninstall it first. Your projects live in app storage, so export them before uninstalling.

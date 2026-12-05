@@ -10,7 +10,7 @@ adb wait-for-device
 adb shell getprop ro.build.version.sdk > "$OUT/sdk.txt"
 adb shell getprop ro.product.cpu.abilist >> "$OUT/sdk.txt"
 adb logcat -c || true
-adb install -r -t dist/PhotoStudio-debug.apk 2>&1 | tee "$OUT/install.txt"
+adb install -r -t dist/PhotoStudio-universal-debug.apk 2>&1 | tee "$OUT/install.txt"
 adb install -r -t dist/PhotoStudio-androidTest.apk 2>&1 | tee -a "$OUT/install.txt"
 
 # Cold start of the real app (launcher activity), three times.

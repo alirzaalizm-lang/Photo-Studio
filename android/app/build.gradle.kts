@@ -27,10 +27,17 @@ android {
         versionCode = 1
         versionName = "0.1.0-alpha"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk {
-            // The ABIs the engine is built for (scripts/build-rust-android.sh). armeabi-v7a is
-            // added by CI only when its experimental build succeeds.
-            abiFilters += (System.getenv("GRAPHIX_ABIS") ?: "arm64-v8a,x86_64").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    // One APK per CPU type (the engine library is ~60 MB per ABI) plus a universal APK.
+    // The ABIs are those the engine was built for (scripts/build-rust-android.sh); armeabi-v7a is
+    // added by CI only when its experimental build succeeds.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include(*(System.getenv("GRAPHIX_ABIS") ?: "arm64-v8a,x86_64").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toTypedArray())
+            isUniversalApk = true
         }
     }
 
@@ -74,8 +81,9 @@ android {
     }
 
     packaging {
-        // The engine library is stored uncompressed and page-aligned so it is mapped in place.
-        jniLibs { useLegacyPackaging = false }
+        // The engine library is compressed in the APK (about half the download) and extracted
+        // at install time; this also sidesteps 16 KB zip alignment of uncompressed libraries.
+        jniLibs { useLegacyPackaging = true }
         resources { excludes += setOf("/META-INF/{AL2.0,LGPL2.1}") }
     }
     androidResources { generateLocaleConfig = true }
