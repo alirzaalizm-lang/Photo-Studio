@@ -6,25 +6,25 @@ API="${1:-?}"
 OUT=device-results
 mkdir -p "$OUT"
 PKG=com.alireza.photostudio.debug
-adb wait-for-device
+timeout 300 adb wait-for-device || { echo "device never came up" | tee "$OUT/summary.md"; exit 1; }
 adb shell getprop ro.build.version.sdk > "$OUT/sdk.txt"
 adb shell getprop ro.product.cpu.abilist >> "$OUT/sdk.txt"
 adb logcat -c || true
-adb install -r -t dist/PhotoStudio-universal-debug.apk 2>&1 | tee "$OUT/install.txt"
-adb install -r -t dist/PhotoStudio-androidTest.apk 2>&1 | tee -a "$OUT/install.txt"
+timeout 600 adb install -r -t dist/PhotoStudio-universal-debug.apk 2>&1 | tee "$OUT/install.txt"
+timeout 300 adb install -r -t dist/PhotoStudio-androidTest.apk 2>&1 | tee -a "$OUT/install.txt"
 
 # Cold start of the real app (launcher activity), three times.
 for i in 1 2 3; do
   adb shell am force-stop "$PKG"
-  adb shell am start -W -n "$PKG/com.graphix.studio.MainActivity" | grep -E 'TotalTime|WaitTime' >> "$OUT/startup.txt"
+  timeout 120 adb shell am start -W -n "$PKG/com.graphix.studio.MainActivity" | grep -E 'TotalTime|WaitTime' >> "$OUT/startup.txt"
   sleep 2
 done
 adb shell dumpsys meminfo "$PKG" | head -40 > "$OUT/meminfo-idle.txt"
 adb shell am force-stop "$PKG"
 
-adb shell am instrument -w -r -e debug false "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/instrument.txt" 2>&1
+timeout 1500 adb shell am instrument -w -r -e debug false "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/instrument.txt" 2>&1
 STATUS=$?
-adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
+timeout 120 adb logcat -d > "$OUT/logcat.txt" 2>/dev/null || true
 python3 scripts/parse-instrument.py "$OUT/instrument.txt" "$API" > "$OUT/summary.md"
 {
   echo

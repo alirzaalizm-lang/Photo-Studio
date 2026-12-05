@@ -47,26 +47,43 @@ jobs:
             experimental: true
     steps:
       - uses: actions/checkout@v4
+      - name: Engine input fingerprint
+        id: fp
+        run: echo "upstream=$(git rev-parse HEAD:upstream/photocraft)" >> "$GITHUB_OUTPUT"
+      # A finished .so is reused when nothing that goes into it changed (bridge source, build
+      # script, pinned upstream commit), so app-only changes don't rebuild the engine.
+      - name: Reuse an identical engine build
+        id: so-cache
+        uses: actions/cache@v4
+        with:
+          path: jniLibs
+          key: so-v1-${{ matrix.abi }}-${{ steps.fp.outputs.upstream }}-${{ hashFiles('rust/**', 'scripts/build-rust-android.sh') }}
       - name: Fetch pinned upstream PhotoCraft
+        if: steps.so-cache.outputs.cache-hit != 'true'
         run: git submodule update --init --depth 1 upstream/photocraft
       - name: Free disk space
+        if: steps.so-cache.outputs.cache-hit != 'true'
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
           df -h /
       - name: Rust toolchain pinned by upstream
+        if: steps.so-cache.outputs.cache-hit != 'true'
         working-directory: upstream/photocraft
         run: |
           rustup toolchain install
           rustc -Vv
       - name: Install cargo-ndk
+        if: steps.so-cache.outputs.cache-hit != 'true'
         working-directory: ${{ runner.temp }}
         run: cargo install cargo-ndk --locked
       - uses: Swatinem/rust-cache@v2
+        if: steps.so-cache.outputs.cache-hit != 'true'
         with:
           workspaces: upstream/photocraft -> target
           key: android-${{ matrix.abi }}
           cache-on-failure: true
       - name: Build libgraphix_bridge.so
+        if: steps.so-cache.outputs.cache-hit != 'true'
         run: |
           export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
           echo "NDK: $ANDROID_NDK_HOME"
@@ -249,7 +266,7 @@ jobs:
     name: On-device tests (emulator API ${{ matrix.api }})
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 45
     permissions:
       contents: write
     strategy:
@@ -281,6 +298,7 @@ jobs:
           disk-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
+          emulator-boot-timeout: 900
           script: bash scripts/run-device-tests.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@v4
         if: always()
