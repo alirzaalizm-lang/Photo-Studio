@@ -213,6 +213,10 @@ class EngineDeviceTest {
 
     @Test
     fun t12_persianAndMixedTextLayers() {
+        // The Persian font the app installs into the engine's font store must be visible to the
+        // engine's font catalog; otherwise Persian would render as missing-glyph boxes.
+        val fonts = run("type.fonts").result.toString()
+        assertTrue("Vazirmatn not in the engine's font list: ${fonts.take(400)}", fonts.contains("Vazirmatn"))
         newDoc(400, 160)
         val n = layerCount()
         run("type.create", json("x" to 20, "y" to 70, "text" to "سلام دنیا ۱۲۳", "size" to 40, "color" to "#000000", "font" to "Vazirmatn"))

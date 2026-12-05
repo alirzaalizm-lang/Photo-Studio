@@ -220,7 +220,8 @@ impl Bridge {
         };
         let _ = self.session.close(tmp);
         if let Some(i) = previous {
-            let _ = self.session.set_active(i.min(self.session.documents().len().saturating_sub(1)));
+            let last = self.session.documents().len().saturating_sub(1);
+            let _ = self.session.set_active(i.min(last));
         }
         let frame = frame?;
         self.frame.clear();

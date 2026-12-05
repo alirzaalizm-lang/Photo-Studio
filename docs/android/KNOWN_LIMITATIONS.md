@@ -1,0 +1,30 @@
+# Graphix Studio for Android: known limitations
+
+This status is honest as of the commit that contains this file. Anything not listed in [TEST_REPORT.md](TEST_REPORT.md) as passing on a device should be treated as unverified.
+
+## Inherited from upstream PhotoCraft (alpha 0.23.1)
+
+The upstream gap list is `upstream/photocraft/docs/gaps.md`. Engine behaviour on Android is the same as on the desktop. That includes:
+
+- **PSD fidelity (upstream G1).** PSDs written by the engine are not always accepted by Photoshop, and Photoshop-authored files do not always render identically. In upstream's corpus, 190 of 258 Photoshop oracles match (74 %).
+- **Engine messages are English (upstream G13).** Errors and warnings produced by the engine itself, such as "layer is locked", arrive in English even in the Persian UI. The app's own text is fully translated.
+- **Interactive performance (upstream G2).** The engine composites on the CPU. On large documents, filters and full-document operations can take seconds on low-end phones. A progress indicator is shown and the UI stays responsive.
+
+## Android-specific
+
+| Area | Limitation | Why / alternative |
+|---|---|---|
+| Live brush preview | Strokes are drawn as an overlay while the finger moves and committed to the engine when it lifts. Pixel-exact results appear after the commit, typically 50–300 ms later. | The engine's `paint.stroke` command takes a whole stroke. Incremental dab streaming would need upstream engine API changes. |
+| Brush engine | Uses `paint.stroke` with size, hardness, opacity, flow, spacing, pressure and erase. Brush tip presets, dynamics and textured brushes from the desktop Brush Settings panel are **not exposed** in the phone UI. | These exist upstream as commands (`brush.*`). Exposing them needs a phone-sized brush panel. Planned. |
+| Text | Text layers are created with `type.create` (font, size, colour, alignment). There is no on-canvas text caret editing: you edit via a dialog. Persian and mixed RTL/LTR text are shaped by the engine (parley). | On-canvas IME composition over an engine-rendered layer needs a custom input connection. |
+| Fonts | Only Vazirmatn (bundled) and the engine's built-in fonts are available. Android system fonts are not scanned. | Upstream's font catalog has no Android OS path (`Os::None`). Importing a font file into the app's font store is a possible future addition. |
+| Transform | Numeric transform (scale, rotate, flip, rotate by 90°). There are no on-canvas transform handles. | Upstream gap G5. Handles are a UI-only addition and are planned. |
+| Selections | Rectangle, ellipse, lasso (freehand), magic wand, all/none/invert. Quick-select, select-subject and other AI selections are not exposed. | Upstream AI features are optional or partial (G15). |
+| Adjustments/filters | A curated subset of the engine's adjustment and filter commands is available on the phone, in the Adjust panel. The engine has many more. | Each needs a parameter UI. They can be added without engine changes. |
+| History | Linear undo/redo, and undo-to-a-point (repeated `edit.undo`). | Upstream has no "jump to history state" command. |
+| Pen/stylus | Pressure from Android `MotionEvent` (S Pen, USI) is passed to strokes. Tilt and barrel buttons are ignored. | |
+| GPU | Rendering is CPU only, so there is no GPU requirement or GPU crash risk. | The wgpu path is part of the desktop UI, which this port does not use. |
+| armeabi-v7a | Built, but **not tested on a device**. Large documents are refused earlier because of the 32-bit address space. | |
+| Memory limits | Documents beyond the device budget are **refused with a message**, never opened partially. The budget is ¼ of RAM in low-memory mode and ½ of RAM normally. PSDs over the PSD budget offer a "try anyway" confirmation. | The alternative is a crash, which is never acceptable. |
+| Release signing | Without the repository secrets (`GRAPHIX_KEYSTORE_B64`, …), CI signs release APKs with a throwaway key generated per run. A later build cannot update an installed one, so you must uninstall first. | Add the four secrets to keep one release key. |
+| Play Store | Not published. | |

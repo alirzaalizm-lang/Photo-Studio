@@ -205,4 +205,5 @@
     <string name="visibility">Visibility</string>
     <string name="warn_doc_too_large">%1$d × %2$d is too large for this device’s memory. Choose a smaller size or turn off low-memory mode.</string>
     <string name="width_px">Width (px)</string>
+    <string name="offset_check_seams">Offset ½ to check tile seams</string>
 </resources>

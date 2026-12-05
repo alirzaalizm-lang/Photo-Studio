@@ -83,6 +83,11 @@ fun PatternPanel(vm: EditorViewModel) {
         SectionTitle(stringResource(R.string.library))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AssistChip({ defineName = "" }, { Text(stringResource(R.string.define_pattern)) }, leadingIcon = { Icon(Icons.Default.AddPhotoAlternate, null) }, modifier = Modifier.testTag("define_pattern"))
+            AssistChip(
+                { vm.launch("filter.other.offset", com.graphix.studio.engine.json("horizontal" to vm.doc.width / 2, "vertical" to vm.doc.height / 2, "undefinedAreas" to "wrap")) },
+                { Text(stringResource(R.string.offset_check_seams)) },
+                leadingIcon = { Icon(Icons.Default.GridOn, null) },
+            )
             AssistChip({ importLauncher.launch(arrayOf("application/octet-stream", "*/*")) }, { Text(stringResource(R.string.import_pat)) }, leadingIcon = { Icon(Icons.Default.FileOpen, null) })
             AssistChip({ exportOnlySelected = false; exportLauncher.launch("patterns.pat") }, { Text(stringResource(R.string.export_pat)) }, leadingIcon = { Icon(Icons.Default.Save, null) })
             if (sel != null) {

@@ -205,4 +205,5 @@
     <string name="visibility">نمایش</string>
     <string name="warn_doc_too_large">%1$d × %2$d برای حافظهٔ این دستگاه بزرگ است. اندازهٔ کوچک‌تری انتخاب کنید یا حالت حافظهٔ کم را خاموش کنید.</string>
     <string name="width_px">عرض (پیکسل)</string>
+    <string name="offset_check_seams">جابه‌جایی ½ برای بررسی درز کاشی</string>
 </resources>
