@@ -188,7 +188,7 @@ fun CanvasArea(vm: EditorViewModel, onTextRequest: (Float, Float) -> Unit, modif
             }
         }
         Surface(
-            Modifier.align(Alignment.BottomStart).padding(8.dp),
+            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
             shape = MaterialTheme.shapes.small,
             onClick = { fit() },
