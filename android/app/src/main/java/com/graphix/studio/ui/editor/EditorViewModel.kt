@@ -282,11 +282,13 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- colors
 
+    @JvmName("updateForeground")
     fun setForeground(c: Int) {
         foreground = c
         viewModelScope.launch { syncColorsToEngine() }
     }
 
+    @JvmName("updateBackground")
     fun setBackground(c: Int) {
         background = c
         viewModelScope.launch { syncColorsToEngine() }
