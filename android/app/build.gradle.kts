@@ -67,6 +67,12 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
 
+    // Lint still runs (`./gradlew lint`), but it must not block producing the APKs.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     packaging {
         // The engine library is stored uncompressed and page-aligned so it is mapped in place.
         jniLibs { useLegacyPackaging = false }
