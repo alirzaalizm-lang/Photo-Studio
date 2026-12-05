@@ -17,7 +17,7 @@
 - Release APK sizes: arm64-v8a 30 MB, armeabi-v7a 28 MB, x86_64 33 MB, universal 88 MB.
 - Idle memory after launch (TOTAL PSS): about 45 MB.
 
-## The 25 tests
+## The tests (T01–T31)
 
 T01–T24 (`EngineDeviceTest`) run inside the real app process on Android, using the real engine library. They check rendered **pixels**, not just "no error". T25 (`EditorUiTest`) drives the actual Compose UI.
 
@@ -47,12 +47,18 @@ T01–T24 (`EngineDeviceTest`) run inside the real app process on Android, using
 | T22 | Viewport render | Never upscales; region crops are correct. |
 | T23 | Swatch previews | Leave the user's document untouched. |
 | T24 | Errors and memory | Bad commands return errors, not crashes; `trimMemory` works. |
-| T25 | UI flow | Launch, create a 600×400 document, draw with a finger swipe, undo, open the Layers/Gradient/Pattern/Export panels. |
+| T25 | UI flow | The home screen shows "© 2026 Alireza"; launch, create a 600×400 document, draw with a finger swipe, undo, open the Layers/Gradient/Pattern/Export panels. |
+| T26 | Persian letters join | Four joined BEH render clearly narrower than four ZWNJ-separated (isolated) BEH, checked on both the engine and Android. |
+| T27 | Persian and mixed text match Android | The engine's rendering of "سلام دنیا" and "گرافیک PhotoStudio ۱۴۰۵" in Vazirmatn is compared with Android's own rendering (HarfBuzz shaping, ICU bidi) using an ink-profile correlation. It must be > 0.7 and clearly above the mirrored order, which catches wrong shaping and wrong right-to-left order. |
+| T28 | Save through content URIs | PNG, JPEG, PSD and `.pcraft` are written through a `content://` URI (the same `ContentResolver` path the SAF save dialog uses). PNG/JPEG decode with the stroke intact. |
+| T29 | Open from a content URI | A PSD read through `content://` keeps its layers, and the display name is resolved. |
+| T30 | Autosave recovery | An autosave plus its metadata are listed as recoverable after the session dies; reopening keeps the Persian text layer; clearing removes it. |
+| T31 | Brush presets | The engine ships presets, a stroke with a preset paints, and an unknown preset is an error rather than a crash. |
 
 ## Not verified (honest gaps)
 
 - **No physical phone has been tested**, only emulators (x86_64). arm64 and armeabi-v7a builds compile and are packaged, but no test has run on an ARM device.
 - **Low-end performance is not measured.** There are no timings for large documents or slow devices, and no test on a real 2–3 GB RAM phone.
-- **The SAF pickers were not driven by tests.** The open/save dialogs, share sheet and autosave recovery after a process kill were not exercised. File I/O itself was tested via T17–T20.
-- **Persian is tested by ink presence only.** T12 checks that pixels are drawn, not that glyph shaping is correct. Visual review by a Persian reader is still needed.
+- **The system picker UI itself is not automated.** The `content://` read/write paths behind it are (T28–T29). Rename/delete use `DocumentsContract` and need a real documents provider, so they are not covered by automated tests.
+- **Persian shaping is checked against Android's renderer (T26–T27), not by a human.** A native reader should still review typographic quality, such as kerning and diacritics.
 - **PSD compatibility with Photoshop is untested.** Round-trips stay inside the engine; see upstream gap G1 in [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).

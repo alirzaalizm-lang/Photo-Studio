@@ -115,16 +115,21 @@ class Files(private val context: Context) {
 
     /** Autosave the active document as a native project for crash/kill recovery. */
     suspend fun autosave(slot: String): Reply {
-        val tmp = File(autosaveDir, "$slot.pcraft.tmp")
+        // The engine picks the format from the extension, so the partial file must end in
+        // .pcraft too; it lives in a sub-folder so recovery never lists a half-written file.
+        val partialDir = File(autosaveDir, "partial").apply { mkdirs() }
+        val tmp = File(partialDir, "$slot.pcraft")
         val dst = File(autosaveDir, "$slot.pcraft")
+        Engine.call { tmp.delete() }
         val r = Engine.run("file.saveACopy", json("path" to tmp.absolutePath))
-        if (r.ok) Engine.call { if (tmp.exists()) tmp.renameTo(dst) }
-        return r
+        if (!r.ok) return r
+        val moved = Engine.call { tmp.exists() && (tmp.renameTo(dst) || runCatching { tmp.copyTo(dst, overwrite = true); tmp.delete() }.isSuccess) }
+        return if (moved) r else Reply.failure("autosave: the engine wrote no file")
     }
 
     fun clearAutosave(slot: String) {
         File(autosaveDir, "$slot.pcraft").delete()
-        File(autosaveDir, "$slot.pcraft.tmp").delete()
+        File(File(autosaveDir, "partial"), "$slot.pcraft").delete()
         File(autosaveDir, "$slot.json").delete()
     }
 
