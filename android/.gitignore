@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+*.keystore
+*.jks
+app/src/main/jniLibs/
+.idea/
+captures/
+keystore.properties

@@ -1,0 +1,36 @@
+# Graphix Studio — JNI bridge between the Android app and the unmodified PhotoCraft engine.
+#
+# This crate is NOT built from this directory. `scripts/build-rust-android.sh` copies it into
+# `upstream/photocraft/apps/graphix-bridge`, where it becomes a member of the upstream workspace
+# (`members = ["apps/*", …]`). That way it is compiled with upstream's own Cargo.lock, its
+# `[patch]` table (egui/winit forks, craft-libs pins), its profiles and its pinned toolchain, and
+# the upstream sources stay byte-for-byte untouched.
+[package]
+name = "graphix-bridge"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Graphix Studio: JNI bridge from the Android UI to the PhotoCraft engine"
+publish = false
+
+[lib]
+name = "graphix_bridge"
+# cdylib: libgraphix_bridge.so loaded by the Android app. rlib: host-side unit tests.
+crate-type = ["cdylib", "rlib"]
+
+# Not `[lints] workspace = true`: upstream forbids `unsafe_code`, and a JNI export needs the
+# `#[unsafe(no_mangle)]` attribute. Unsafe stays denied everywhere except `src/jni_exports.rs`.
+[lints.rust]
+unsafe_code = "deny"
+
+[dependencies]
+photocraft-engine = { workspace = true }
+photocraft-compose = { workspace = true }
+photocraft-geom = { workspace = true }
+photocraft-raster = { workspace = true }
+photocraft-io = { workspace = true }
+photocraft-format = { workspace = true }
+photocraft-text = { workspace = true }
+serde_json = { workspace = true }
+# Already in upstream's Cargo.lock (0.21.1), so the build resolves no new crate versions for it.
+jni = { version = "=0.21.1", default-features = false }

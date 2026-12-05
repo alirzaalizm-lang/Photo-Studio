@@ -1,0 +1,350 @@
+name: Android
+
+# Builds the PhotoCraft engine + JNI bridge for Android, the PhotoStudio APKs, and runs
+# the host, JVM and on-device (emulator) test suites. Every APK is built from source here with
+# official toolchains (rustup, the runner's Android SDK/NDK, Gradle). Results are also posted as
+# commit comments so they can be read through the REST API.
+on:
+  push:
+    branches: ["main", "arena/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # `shell: bash` = bash -eo pipefail: a failing command piped into `tee` fails the step.
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  ANDROID_MIN_SDK: "24"
+
+jobs:
+  rust-android:
+    name: Engine .so (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    continue-on-error: ${{ matrix.experimental }}
+    permissions:
+      contents: write # commit comment with the failing log tail
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            experimental: false
+          - abi: x86_64
+            experimental: false
+          - abi: armeabi-v7a
+            experimental: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Engine input fingerprint
+        id: fp
+        run: echo "upstream=$(git rev-parse HEAD:upstream/photocraft)" >> "$GITHUB_OUTPUT"
+      # A finished .so is reused when nothing that goes into it changed (bridge source, build
+      # script, pinned upstream commit), so app-only changes don't rebuild the engine.
+      - name: Reuse an identical engine build
+        id: so-cache
+        uses: actions/cache@v4
+        with:
+          path: jniLibs
+          key: so-v1-${{ matrix.abi }}-${{ steps.fp.outputs.upstream }}-${{ hashFiles('rust/**', 'scripts/build-rust-android.sh') }}
+      - name: Fetch pinned upstream PhotoCraft
+        if: steps.so-cache.outputs.cache-hit != 'true'
+        run: git submodule update --init --depth 1 upstream/photocraft
+      - name: Free disk space
+        if: steps.so-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+      - name: Rust toolchain pinned by upstream
+        if: steps.so-cache.outputs.cache-hit != 'true'
+        working-directory: upstream/photocraft
+        run: |
+          rustup toolchain install
+          rustc -Vv
+      - name: Install cargo-ndk
+        if: steps.so-cache.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: cargo install cargo-ndk --locked
+      - uses: Swatinem/rust-cache@v2
+        if: steps.so-cache.outputs.cache-hit != 'true'
+        with:
+          workspaces: upstream/photocraft -> target
+          key: android-${{ matrix.abi }}
+          cache-on-failure: true
+      - name: Build libgraphix_bridge.so
+        if: steps.so-cache.outputs.cache-hit != 'true'
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          echo "NDK: $ANDROID_NDK_HOME"
+          ABIS="${{ matrix.abi }}" ANDROID_PLATFORM="$ANDROID_MIN_SDK" OUT="$PWD/jniLibs" \
+            ./scripts/build-rust-android.sh 2>&1 | tee build.log
+          ls -la jniLibs/*/
+          SO=$(ls jniLibs/*/libgraphix_bridge.so)
+          READELF=$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf)
+          {
+            echo "### ${{ matrix.abi }}: $(du -h "$SO" | cut -f1)"
+            echo '```'
+            "$READELF" -lW "$SO" | grep -E 'LOAD|There are' | head -8
+            echo "NEEDED:"; "$READELF" -dW "$SO" | grep NEEDED
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jnilibs-${{ matrix.abi }}
+          path: jniLibs/
+          if-no-files-found: error
+      - name: Report failure log tail
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-report.sh "Engine .so (${{ matrix.abi }})" build.log
+
+  rust-host-tests:
+    name: Bridge tests on the real engine (host)
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned upstream PhotoCraft
+        run: git submodule update --init --depth 1 upstream/photocraft
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
+      - name: Rust toolchain pinned by upstream
+        working-directory: upstream/photocraft
+        run: rustup toolchain install && rustup target add aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: upstream/photocraft -> target
+          key: host-tests
+          cache-on-failure: true
+      - name: Overlay bridge and test
+        run: |
+          rm -rf upstream/photocraft/apps/graphix-bridge
+          cp -R rust/graphix-bridge upstream/photocraft/apps/graphix-bridge
+          cd upstream/photocraft
+          cargo test -p graphix-bridge -- --test-threads=1 2>&1 | tee "$GITHUB_WORKSPACE/test.log"
+      - name: Licence list of the shipped Rust crates
+        if: success()
+        run: |
+          cd upstream/photocraft
+          cargo metadata --format-version 1 --filter-platform aarch64-linux-android | python3 "$GITHUB_WORKSPACE/scripts/rust-licenses.py" > "$GITHUB_WORKSPACE/RUST_CRATES.txt"
+          head -40 "$GITHUB_WORKSPACE/RUST_CRATES.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: rust-crates
+          path: RUST_CRATES.txt
+      - name: Post test results
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f test.log ] || exit 0
+          body="### Bridge host tests (real PhotoCraft engine, x86_64 Linux)
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          $(python3 scripts/ci-test-summary.py cargo test.log)"
+          gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" -f body="$body" >/dev/null || true
+      - name: Report failure log tail
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-report.sh "Bridge host tests" test.log
+
+  apk:
+    name: APKs (debug + release)
+    needs: [rust-android, rust-host-tests]
+    if: ${{ !cancelled() && needs.rust-host-tests.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: jnilibs-*
+          path: android/app/src/main/jniLibs
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-crates
+          path: android/app/src/main/assets/licenses
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: ABIs present
+        run: |
+          ls -la android/app/src/main/jniLibs/*/
+          for abi in arm64-v8a x86_64; do
+            test -f "android/app/src/main/jniLibs/$abi/libgraphix_bridge.so" || { echo "missing required ABI $abi"; exit 1; }
+          done
+          ABIS=$(cd android/app/src/main/jniLibs && ls -d */ | tr -d / | paste -sd, -)
+          echo "GRAPHIX_ABIS=$ABIS" >> "$GITHUB_ENV"
+          echo "ABIs in the APK: $ABIS" >> "$GITHUB_STEP_SUMMARY"
+      - name: Release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.GRAPHIX_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.GRAPHIX_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.GRAPHIX_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.GRAPHIX_KEY_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/release.jks"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$KS"
+            echo "GRAPHIX_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "GRAPHIX_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "GRAPHIX_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "Release APK signed with the repository's release key (secrets)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            PW=$(openssl rand -hex 16)
+            keytool -genkeypair -v -keystore "$KS" -storepass "$PW" -keypass "$PW" -alias graphix \
+              -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=PhotoStudio CI, O=PhotoStudio" >/dev/null 2>&1
+            echo "::add-mask::$PW"
+            echo "GRAPHIX_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+            echo "GRAPHIX_KEY_ALIAS=graphix" >> "$GITHUB_ENV"
+            echo "GRAPHIX_KEY_PASSWORD=$PW" >> "$GITHUB_ENV"
+            echo "⚠️ No GRAPHIX_KEYSTORE_B64 secret: the release APK is signed with a throwaway CI key (installable, but updates need the same key)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "GRAPHIX_KEYSTORE=$KS" >> "$GITHUB_ENV"
+      - name: Build, unit-test and lint
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest 2>&1 | tee ../gradle.log
+      - name: Verify APKs
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          mkdir -p dist
+          for apk in android/app/build/outputs/apk/debug/*.apk android/app/build/outputs/apk/release/*.apk; do
+            name=$(basename "$apk" .apk)             # app-arm64-v8a-release, app-universal-debug, ...
+            name=${name#app-}
+            "$BT/apksigner" verify "$apk"
+            "$BT/zipalign" -c -P 16 4 "$apk"
+            unzip -l "$apk" | grep -q 'libgraphix_bridge.so' || { echo "$apk has no engine library"; exit 1; }
+            cp "$apk" "dist/PhotoStudio-$name.apk"
+            echo "- PhotoStudio-$name.apk: $(du -h "$apk" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          done
+          "$BT/aapt2" dump badging dist/PhotoStudio-universal-release.apk | grep -E "package:|sdkVersion|targetSdkVersion|uses-permission|native-code" | tee -a "$GITHUB_STEP_SUMMARY"
+          "$BT/apksigner" verify --print-certs dist/PhotoStudio-universal-release.apk | head -3
+          cp android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk dist/PhotoStudio-androidTest.apk
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: dist/
+          if-no-files-found: error
+      - name: Post unit-test results
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls android/app/build/test-results/testDebugUnitTest/*.xml >/dev/null 2>&1 || exit 0
+          body="### JVM unit tests
+          $(python3 scripts/ci-test-summary.py junit 'android/app/build/test-results/testDebugUnitTest/*.xml')"
+          gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" -f body="$body" >/dev/null || true
+      - name: Report failure log tail
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-report.sh "APK build" gradle.log
+
+  device-tests:
+    name: On-device tests (emulator API ${{ matrix.api }})
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 24
+            target: default
+          - api: 34
+            target: google_apis
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: dist
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run instrumentation tests on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          ram-size: 3072M
+          disk-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          emulator-boot-timeout: 900
+          script: bash scripts/run-device-tests.sh ${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-test-results-api${{ matrix.api }}
+          path: device-results/
+      - name: Post device-test results
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d device-results ] || exit 0
+          body="### On-device tests — Android emulator API ${{ matrix.api }} (x86_64)
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          $(cat device-results/summary.md 2>/dev/null || echo 'no summary')
+          <details><summary>logcat (errors, tail)</summary>
+
+          \`\`\`
+          $(grep -E ' (E|F) |FATAL|AndroidRuntime|graphix|Graphix|rust' device-results/logcat.txt 2>/dev/null | tail -60)
+          \`\`\`
+          </details>"
+          gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" -f body="$body" >/dev/null || true
+
+  preview-release:
+    name: Publish preview APKs
+    needs: [apk, device-tests]
+    if: ${{ !cancelled() && needs.apk.result == 'success' && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: dist
+      - name: Update the android-preview pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEVICE_RESULT: ${{ needs.device-tests.result }}
+        run: |
+          TAG="android-preview-${GITHUB_REF_NAME//\//-}"
+          gh release delete "$TAG" -y --cleanup-tag 2>/dev/null || true
+          NOTES="Automated build of ${GITHUB_SHA} from ${GITHUB_REF_NAME}. Alpha — see docs/android/KNOWN_LIMITATIONS.md.
+          Which file? Almost every phone: PhotoStudio-arm64-v8a-release.apk. Old 32-bit phones: PhotoStudio-armeabi-v7a-release.apk. Unsure: PhotoStudio-universal-release.apk (largest, works everywhere).
+          On-device test job result: ${DEVICE_RESULT} (details in the commit comments and the Actions run).
+          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          gh release create "$TAG" dist/PhotoStudio-*-release.apk dist/PhotoStudio-universal-debug.apk dist/SHA256SUMS.txt \
+            --prerelease --target "$GITHUB_SHA" --title "PhotoStudio Android preview (${GITHUB_SHA::7})" --notes "$NOTES"

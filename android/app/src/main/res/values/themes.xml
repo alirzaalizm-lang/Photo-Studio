@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Graphix" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/graphix_bg</item>
+        <item name="android:statusBarColor">@color/graphix_bg</item>
+        <item name="android:navigationBarColor">@color/graphix_bg</item>
+        <item name="colorPrimary">@color/graphix_accent</item>
+    </style>
+    <color name="graphix_bg">#FF1E1F24</color>
+    <color name="graphix_accent">#FF4F8CFF</color>
+    <color name="ic_bg">#FF1D2C4B</color>
+</resources>
