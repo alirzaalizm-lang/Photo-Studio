@@ -28,6 +28,8 @@ photocraft-engine = { workspace = true }
 photocraft-compose = { workspace = true }
 photocraft-geom = { workspace = true }
 photocraft-raster = { workspace = true }
+photocraft-io = { workspace = true }
+photocraft-format = { workspace = true }
 serde_json = { workspace = true }
 # Already in upstream's Cargo.lock (0.21.1), so the build resolves no new crate versions for it.
 jni = { version = "=0.21.1", default-features = false }

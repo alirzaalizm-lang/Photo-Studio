@@ -42,6 +42,11 @@ fn ok(result: Value, b: &Bridge) -> String {
     json!({"ok": true, "result": result, "revision": b.revision(), "documents": b.session.documents().len()}).to_string()
 }
 
+/// [`ok`] for the JNI module.
+pub(crate) fn ok_pub(result: Value, b: &Bridge) -> String {
+    ok(result, b)
+}
+
 /// Error envelope.
 pub fn err(message: impl std::fmt::Display) -> String {
     json!({"ok": false, "error": message.to_string()}).to_string()
@@ -136,6 +141,93 @@ impl Bridge {
         self.session.active().map(|st| (st.doc.size.width, st.doc.size.height))
     }
 
+    /// Open the file at `path` (a copy in the app's cache made from a Storage Access Framework
+    /// URI) as a new active document, the way the desktop app's File › Open and the automation
+    /// layer do: `.pcraft` through `photocraft_format`, everything else (PSD/PSB, PNG, JPEG, TIFF,
+    /// WebP, …) through `photocraft_io`, which streams PSD channel data from the file.
+    /// `display_name` is the user-visible file name (it picks the importer and names the tab).
+    /// `max_pixel_bytes` caps the decoded PSD/TIFF pixels (0 = the engine's adaptive budget); a
+    /// file over the cap is refused with an error rather than exhausting memory.
+    pub fn open_file(&mut self, path: &str, display_name: &str, max_pixel_bytes: u64, approve_high_memory: bool) -> String {
+        let p = std::path::Path::new(path);
+        let lower = display_name.to_ascii_lowercase();
+        let native = lower.ends_with(&format!(".{}", photocraft_format::EXTENSION));
+        let opened = if native {
+            std::fs::read(p).map_err(|e| format!("{display_name}: {e}")).and_then(|bytes| {
+                photocraft_format::load_from_bytes(&bytes).map(|d| (photocraft_io::open_warnings(&d), d)).map_err(|e| e.to_string())
+            })
+        } else {
+            let opts = photocraft_io::ImportOptions {
+                psd_max_pixel_bytes: max_pixel_bytes,
+                flat_max_pixel_bytes: max_pixel_bytes,
+                psd_high_memory_approved: approve_high_memory,
+                ..Default::default()
+            };
+            photocraft_io::import_file(display_name, p, &opts, &photocraft_raster::Interrupt::NONE)
+                .map(|r| (r.warnings, r.document))
+                .map_err(|e| e.to_string())
+        };
+        let (mut warnings, mut document) = match opened {
+            Ok(v) => v,
+            Err(e) => return err(e),
+        };
+        if let Some(stem) = std::path::Path::new(display_name).file_stem().and_then(|s| s.to_str()) {
+            if document.name.is_empty() {
+                document.name = stem.to_string();
+            }
+        }
+        // No save path: the cache copy is not the user's file. Saving goes through a SAF URI.
+        let index = self.session.add_document(document, None);
+        let d = &self.session.documents()[index];
+        warnings.extend(photocraft_engine::type_extra_cmds::missing_font_warnings(&d.doc));
+        let result = json!({
+            "index": index,
+            "name": d.doc.name,
+            "width": d.doc.size.width,
+            "height": d.doc.size.height,
+            "layers": d.doc.layer_count(),
+            "warnings": warnings,
+        });
+        ok(result, self)
+    }
+
+    /// Make document `index` the active one.
+    pub fn set_active(&mut self, index: usize) -> String {
+        if self.session.set_active(index) { ok(json!({"active": index}), self) } else { err(format!("no document {index}")) }
+    }
+
+    /// Render a swatch with the engine: a temporary `w`×`h` transparent document gets a fill
+    /// layer made by `command` (`layer.newFillLayer.gradient` or `layer.newFillLayer.pattern`)
+    /// with `params`, is composited, and is closed again; the previously active document stays
+    /// active. Pattern swatches show the engine's real seamless tiling.
+    pub fn swatch(&mut self, command: &str, params: &str, w: u32, h: u32, checker: u32) -> Result<(u32, u32, &[i8]), String> {
+        if !matches!(command, "layer.newFillLayer.gradient" | "layer.newFillLayer.pattern") {
+            return Err(format!("`{command}` is not a fill layer command"));
+        }
+        let params: Value = serde_json::from_str(if params.trim().is_empty() { "{}" } else { params }).map_err(|e| e.to_string())?;
+        let w = w.clamp(1, 1024);
+        let h = h.clamp(1, 1024);
+        let previous = self.session.active_index();
+        self.session
+            .execute("file.new", json!({"width": w, "height": h, "background": "transparent", "name": "graphix-swatch", "profile": "none"}))
+            .map_err(|e| e.to_string())?;
+        let Some(tmp) = self.session.active_index() else { return Err("swatch document did not open".into()) };
+        let made = self.session.execute(command, params).map_err(|e| e.to_string());
+        let frame = match (&made, self.session.active()) {
+            (Ok(_), Some(st)) => render::render_view(&st.doc, [0, 0, w as i32, h as i32], w, h, checker),
+            (Err(e), _) => Err(e.clone()),
+            (_, None) => Err("swatch document vanished".into()),
+        };
+        let _ = self.session.close(tmp);
+        if let Some(i) = previous {
+            let _ = self.session.set_active(i.min(self.session.documents().len().saturating_sub(1)));
+        }
+        let frame = frame?;
+        self.frame.clear();
+        self.frame.extend(frame.pixels.iter().map(|&b| b as i8));
+        Ok((frame.width, frame.height, &self.frame))
+    }
+
     /// Close every document and hand scratch memory back to the system.
     pub fn close_all(&mut self) -> String {
         let n = self.session.documents().len();
@@ -189,11 +281,56 @@ mod tests {
     }
 
     #[test]
+    fn files_round_trip_through_the_engine_io() {
+        let mut b = Bridge::new();
+        assert_eq!(parse(&b.run("file.new", r#"{"width":40,"height":30,"background":"white"}"#))["ok"], true);
+        assert_eq!(parse(&b.run("layer.new.layer", r#"{"name":"Ink"}"#))["ok"], true);
+        let r = parse(&b.run("paint.stroke", r##"{"points":[[4,15],[36,15]],"size":6,"hardness":1,"color":"#0000ff"}"##));
+        assert_eq!(r["ok"], true, "{r}");
+        let dir = std::env::temp_dir().join(format!("graphix-bridge-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        for ext in ["psd", "png", "jpg", photocraft_format::EXTENSION] {
+            let path = dir.join(format!("t.{ext}"));
+            let path = path.to_str().expect("utf-8 temp path");
+            let saved = parse(&b.run("file.saveACopy", &json!({"path": path}).to_string()));
+            assert_eq!(saved["ok"], true, "save {ext}: {saved}");
+            let opened = parse(&b.open_file(path, &format!("t.{ext}"), 0, false));
+            assert_eq!(opened["ok"], true, "open {ext}: {opened}");
+            assert_eq!(opened["result"]["width"], 40);
+            assert_eq!(opened["result"]["height"], 30);
+            if ext == "psd" || ext == photocraft_format::EXTENSION {
+                assert!(opened["result"]["layers"].as_u64().unwrap_or(0) >= 2, "{ext} keeps the layers: {opened}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn swatches_render_without_disturbing_the_document() {
+        let mut b = Bridge::new();
+        assert_eq!(parse(&b.run("file.new", r#"{"width":20,"height":20,"background":"white"}"#))["ok"], true);
+        let rev = b.revision();
+        let docs = b.session.documents().len();
+        let g = b
+            .swatch("layer.newFillLayer.gradient", r##"{"from":"#ff0000","to":"#0000ff","angle":0,"style":"linear"}"##, 32, 8, 4)
+            .map(|(w, h, px)| (w, h, px.to_vec()))
+            .expect("gradient swatch");
+        assert_eq!((g.0, g.1), (32, 8));
+        assert_ne!(g.2[0..4], g.2[(31 * 4)..(32 * 4)], "a gradient is not flat");
+        let p = b.swatch("layer.newFillLayer.pattern", "{}", 16, 16, 4).map(|(w, h, _)| (w, h)).expect("pattern swatch");
+        assert_eq!(p, (16, 16));
+        assert_eq!(b.session.documents().len(), docs, "the swatch document is closed");
+        assert_eq!(b.revision(), rev, "the user's document is untouched and still active");
+        assert!(b.swatch("edit.fill", "{}", 8, 8, 4).is_err());
+    }
+
+    #[test]
     fn bad_input_is_an_error_envelope_not_a_panic() {
         let mut b = Bridge::new();
         assert_eq!(parse(&b.run("no.such.command", "{}"))["ok"], false);
         assert_eq!(parse(&b.run("file.new", "{not json"))["ok"], false);
         assert_eq!(parse(&b.inspect())["ok"], false);
         assert!(b.render([0, 0, 10, 10], 10, 10, 8).is_err());
+        assert_eq!(parse(&b.open_file("/nonexistent/x.png", "x.png", 0, false))["ok"], false);
     }
 }
